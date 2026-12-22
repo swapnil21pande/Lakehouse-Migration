@@ -32,3 +32,5 @@ personal-lakehouse-project/
 │           └── orders.sql
 │
 └── README.md
+
+<img width="838" height="373" alt="image" src="https://github.com/user-attachments/assets/27d1341a-8d74-4456-a3aa-76294ced4a8b" />
