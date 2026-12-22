@@ -1,0 +1,65 @@
+
+INSERT INTO airflow_backend.etl_configuration_reporting (
+    file_name,
+    dag_name,
+    RAW_table_name,
+    RAW_snowpipe_ingestion,
+    RAW_iceberg_metadata_folder,
+    CONFORMED_table_name,
+    CONFORMED_iceberg_metadata_folder,
+    dbt_project,
+    dbt_environment,
+    dbt_job_name,
+    source_bucket,
+    archive_location,
+    error_location,
+    rejected_bucket
+) VALUES (
+    'customers',
+    'generic_ingestion',
+    'BRONZE.RETAIL.CUSTOMERS',
+    'BRONZE.RETAIL.INGESTION_CUSTOMERS',
+    'BRONZE/RETAIL/CUSTOMERS',
+    'BRONZE_PLUS.RETAIL.CUSTOMERS',
+    'BRONZE_PLUS/RETAIL/customers',
+    'dbt_retail',
+    'dev',
+    'job_customers',
+    'gs://lakehouse-project/unprocessed',
+    'gs://lakehouse-project/processed',
+    'gs://lakehouse-project/error',
+    'gs://lakehouse-project/rejected'
+), 
+(
+    'orders',
+    'generic_ingestion',
+    'BRONZE.RETAIL.ORDERS',
+    'BRONZE.RETAIL.INGESTION_ORDERS',
+    'BRONZE/RETAIL/ORDERS',
+    'BRONZE_PLUS.RETAIL.ORDERS',
+    'BRONZE_PLUS/RETAIL/orders',
+    'dbt_retail',
+    'dev',
+    'job_orders',
+    'gs://lakehouse-project/unprocessed',
+    'gs://lakehouse-project/processed',
+    'gs://lakehouse-project/error',
+    'gs://lakehouse-project/rejected'
+), (
+    'products',
+    'generic_ingestion',
+    'BRONZE.RETAIL.PRODUCTS',
+    'BRONZE.RETAIL.INGESTION_PRODUCTS',
+    'BRONZE/RETAIL/PRODUCTS',
+    'N/A',
+    'N/A',
+    'N/A',
+    'N/A',
+    'N/A',
+    'gs://lakehouse-project/unprocessed',
+    'gs://lakehouse-project/processed',
+    'gs://lakehouse-project/error',
+    'gs://lakehouse-project/rejected'
+)
+
+ON DUPLICATE KEY UPDATE file_name = file_name;
