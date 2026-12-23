@@ -1,41 +1,51 @@
-from airflow.sdk import DAG, get_current_context, task
+from airflow.sdk import dag, get_current_context, task, task_group
 
 
-with DAG(
+@dag(
     dag_id="generic_ingestion",
     schedule=None,
-    catchup=False
-) as dag:
+    catchup=False,
+    default_args={"retries": 0},
+)
+def generic_ingestion():
+
+    @task.branch
+    def input_file_check() -> str:
+        from google.cloud import storage
+
+        file_name = get_current_context()["dag_run"].conf["file_name"]
+
+        blob = storage.Blob.from_uri(
+            file_name,
+            client=storage.Client()
+        )
+
+        blob.reload()
+
+        print(f"File: {file_name}, size: {blob.size} bytes")
+
+        if blob.size == 0:
+            return "empty_file_found"
+
+        return "snowflake_ingest.raw_iceberg_load"
 
     @task
-    def validate_config():
+    def empty_file_found():
+        pass
 
-        run = get_current_context()["dag_run"]
+    @task_group
+    def snowflake_ingest():
 
-        conf = run.conf or {}
+        @task
+        def raw_iceberg_load():
+            print("Step 6: RAW branch selected. No Snowflake load performed.")
 
-        required = (
-            "file_name",
-            "batch_id",
-            "object_generation",
-            "RAW_table_name",
-            "RAW_snowpipe_ingestion",
-            "dbt_job_name",
-        )
+        raw_iceberg_load()
 
-        for key in required:
-            if not conf.get(key):
-                raise ValueError(
-                    f"Missing dag_run.conf field: {key}"
-                )
+    input_file_check() >> [
+        empty_file_found(),
+        snowflake_ingest(),
+    ]
 
-        print(
-            f"CONFIG_RECEIVED run_id={run.run_id} "
-            f"file={conf['file_name']} "
-            f"batch={conf['batch_id']} "
-            f"table={conf['RAW_table_name']} "
-            f"pipe={conf['RAW_snowpipe_ingestion']} "
-            f"dbt={conf['dbt_job_name']}"
-        )
 
-    validate_config()
+ingestion_dag = generic_ingestion()
