@@ -64,3 +64,128 @@ CREATE FILE FORMAT IF NOT EXISTS BRONZE.RETAIL.NIMBUS_CSV
     EMPTY_FIELD_AS_NULL = TRUE
     REPLACE_INVALID_CHARACTERS = TRUE
     ERROR_ON_COLUMN_COUNT_MISMATCH = TRUE;
+
+
+
+--To connect Airflow with snowlake with key pair authentication create public and private key and assign public key to user as below : 
+
+(
+    set -euo pipefail
+    umask 077
+
+    KEY_DIR="$(mktemp -d)"
+
+    trap 'rm -f -- "$KEY_DIR/private_key" "$KEY_DIR/passphrase"; rmdir -- "$KEY_DIR"' EXIT
+
+    openssl rand -hex 32 > "$KEY_DIR/passphrase"
+
+    openssl genpkey \
+      -algorithm RSA \
+      -pkeyopt rsa_keygen_bits:2048 \
+      -aes-256-cbc \
+      -pass file:"$KEY_DIR/passphrase" \
+      -out "$KEY_DIR/private_key"
+
+    gcloud secrets create snowflake_svc_cloud_composer_private_key \
+      --replication-policy=automatic \
+      --data-file="$KEY_DIR/private_key"
+
+    gcloud secrets create snowflake_svc_cloud_composer_passphrase \
+      --replication-policy=automatic \
+      --data-file="$KEY_DIR/passphrase"
+
+    echo "Snowflake RSA public key:"
+
+    openssl pkey \
+      -in "$KEY_DIR/private_key" \
+      -passin file:"$KEY_DIR/passphrase" \
+      -pubout \
+      -outform DER | openssl base64 -A
+
+    echo
+)
+
+
+
+-- Assign the generated public key to the Snowflake user for key pair authentication
+
+USE ROLE SECURITYADMIN;
+
+CREATE ROLE IF NOT EXISTS SNOWPIPE_INGEST_ROLE;
+
+GRANT USAGE ON DATABASE BRONZE
+TO ROLE SNOWPIPE_INGEST_ROLE;
+
+GRANT USAGE ON SCHEMA BRONZE.RETAIL
+TO ROLE SNOWPIPE_INGEST_ROLE;
+
+GRANT OPERATE, MONITOR
+ON PIPE BRONZE.RETAIL.INGESTION_CUSTOMERS
+TO ROLE SNOWPIPE_INGEST_ROLE;
+
+CREATE USER SVC_CLOUD_COMPOSER
+    TYPE = SERVICE
+    DEFAULT_ROLE = SNOWPIPE_INGEST_ROLE
+    RSA_PUBLIC_KEY = 'PASTE_YOUR_PUBLIC_KEY_HERE';
+
+GRANT ROLE SNOWPIPE_INGEST_ROLE
+TO USER SVC_CLOUD_COMPOSER;
+
+
+
+-----------------------------------------------------
+
+USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS BRONZE_PLUS;
+
+CREATE SCHEMA IF NOT EXISTS BRONZE_PLUS.RETAIL;
+
+
+USE ROLE SECURITYADMIN;
+
+CREATE ROLE IF NOT EXISTS DBT_RETAIL_ROLE;
+
+GRANT ROLE DBT_RETAIL_ROLE TO ROLE SYSADMIN;
+
+GRANT USAGE
+ON WAREHOUSE LAKEHOUSE_WH
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT USAGE
+ON DATABASE BRONZE
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT USAGE
+ON SCHEMA BRONZE.RETAIL
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT SELECT
+ON TABLE BRONZE.RETAIL.CUSTOMERS
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT USAGE
+ON DATABASE BRONZE_PLUS
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT USAGE, CREATE ICEBERG TABLE, CREATE VIEW
+ON SCHEMA BRONZE_PLUS.RETAIL
+TO ROLE DBT_RETAIL_ROLE;
+
+GRANT USAGE
+ON EXTERNAL VOLUME RAW_ICEBERG_TABLES
+TO ROLE DBT_RETAIL_ROLE;
+
+CREATE USER IF NOT EXISTS SVC_DBT_RETAIL
+    TYPE = SERVICE
+    DEFAULT_ROLE = DBT_RETAIL_ROLE
+    RSA_PUBLIC_KEY = 'PASTE_PUBLIC_KEY_HERE';
+
+GRANT ROLE DBT_RETAIL_ROLE
+TO USER SVC_DBT_RETAIL;
+
+DESC USER SVC_DBT_RETAIL;
+
+SHOW GRANTS TO ROLE DBT_RETAIL_ROLE;
+
+SHOW GRANTS TO USER SVC_DBT_RETAIL;
