@@ -1,0 +1,53 @@
+
+# Name your project! Project names should contain only lowercase characters
+# and underscores. A good package name should reflect your organization's
+# name or the intended use of these models
+name: 'dbt_retail'
+version: '1.0.0'
+
+# This setting configures which "profile" dbt uses for this project.
+profile: 'dbt_retail'
+
+# These configurations specify where dbt should look for different types of files.
+# The `model-paths` config, for example, states that models in this project can be
+# found in the "models/" directory. You probably won't need to change these!
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+flags:
+      enable_iceberg_materializations: True
+
+# Configuring models
+# Full documentation: https://docs.getdbt.com/docs/configuring-models
+
+# In dbt, the default materialization for a model is a view.
+# Set default materializations here in dbt_project.yml, and set overrides in *.yml files in the models/**/yaml/ directory to support the accompanying *.sql files
+
+models:
+  dbt_retail:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +materialized: view
+      +database: BRONZE_PLUS
+      +schema: RETAIL
+    bronze_plus:
+      +materialized: incremental
+      +table_format: iceberg
+      +external_volume: RAW_ICEBERG_TABLES
+      +base_location_root: BRONZE_PLUS  # must stay UPPERCASE and match +database: exactly -- GCS is case-sensitive
+      +database: BRONZE_PLUS
+      +schema: RETAIL
+      +access: public
+      +on_schema_change: append_new_columns
+      +post-hook:
+        - "SELECT SYSTEM$GET_ICEBERG_TABLE_INFORMATION('{{ this }}')"

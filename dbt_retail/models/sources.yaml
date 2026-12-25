@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: bronze.retail
+    database: BRONZE
+    schema: RETAIL
+
+    tables:
+      - name: customers
+      - name: orders

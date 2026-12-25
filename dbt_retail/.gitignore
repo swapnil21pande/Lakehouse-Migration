@@ -1,0 +1,16 @@
+# dbt generated files
+target/
+logs/
+dbt_packages/
+
+# Credentials
+.env
+profiles.yml
+*.p8
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

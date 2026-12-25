@@ -1,1 +1,4 @@
-in progress
+functions-framework>=3.8,<4
+cloud-sql-python-connector[pymysql]>=1.18,<2
+SQLAlchemy>=2.0,<3
+google-auth[requests]>=2,<3

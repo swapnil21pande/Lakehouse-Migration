@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: orders
+    description: "Retail order records."
+    config:
+      materialized: incremental
+      incremental_strategy: merge
+      unique_key:
+        - order_id
+      merge_exclude_columns:
+        - create_date_time
+      cluster_by:
+        - current_ind
+        - order_id
+      contract:
+        enforced: true
+    columns:
+      - name: orders_sk
+        description: "Surrogate key of the latest Bronze row for this source key; refreshed on every load, so join on the source key, not the SK"
+        data_type: VARCHAR
+        constraints:
+          - type: not_null
+      - name: etlbatchid
+        description: "Batch identifier of the latest Bronze batch that carried this source key"
+        data_type: NUMBER(17,0)
+        constraints:
+          - type: not_null
+      - name: etl_batch_date
+        description: "Date of the latest Bronze batch that carried this source key"
+        data_type: DATE
+        constraints:
+          - type: not_null
+      - name: create_date_time
+        description: "UTC time the source key was first loaded into Bronze+"
+        data_type: TIMESTAMP_NTZ(6)
+        constraints:
+          - type: not_null
+      - name: update_date_time
+        description: "UTC time the row last changed (business values or soft-delete state)"
+        data_type: TIMESTAMP_NTZ(6)
+        constraints:
+          - type: not_null
+      - name: enriched_filename
+        description: "Name of the source file the record was loaded from"
+        data_type: VARCHAR
+      - name: order_id
+        description: "Unique identifier of the order."
+        data_type: VARCHAR
+        constraints:
+          - type: not_null
+      - name: customer_id
+        description: "Identifier of the customer who placed the order (customers.customer_id)."
+        data_type: VARCHAR
+      - name: order_date
+        description: "Date the order was placed."
+        data_type: VARCHAR
+      - name: order_status
+        description: "Current status of the order."
+        data_type: VARCHAR
+      - name: order_amount
+        description: "Total amount of the order."
+        data_type: number(18,2)
+      - name: payment_method
+        description: "Payment method used for the order."
+        data_type: VARCHAR
+      - name: date_modified
+        description: "Date and time the record was last modified."
+        data_type: VARCHAR
+      - name: current_ind
+        description: "0 = active in the source, 1 = no longer in the source (soft-deleted)"
+        data_type: NUMBER(38,0)
+        constraints:
+          - type: not_null
+      - name: hash_key
+        description: "Change-detection hash of all source values, including the source key"
+        data_type: VARCHAR
+        constraints:
+          - type: not_null
