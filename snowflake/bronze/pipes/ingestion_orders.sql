@@ -1,0 +1,48 @@
+CREATE PIPE IF NOT EXISTS BRONZE.RETAIL.INGESTION_ORDERS
+  AUTO_INGEST = FALSE
+AS COPY
+  INTO
+    BRONZE.RETAIL.ORDERS(
+      ORDERS_SK,
+      ETLBATCHID,
+      ETL_BATCH_DATE,
+      CREATE_DATE_TIME,
+      UPDATE_DATE_TIME,
+      ENRICHED_FILENAME,
+      ORDER_ID,
+      CUSTOMER_ID,
+      ORDER_DATE,
+      ORDER_STATUS,
+      ORDER_AMOUNT,
+      PAYMENT_METHOD,
+      DATE_MODIFIED)
+FROM
+  (
+    SELECT
+      UUID_STRING(),
+      REGEXP_SUBSTR(
+        METADATA$FILENAME,
+        '[0-9]{17}')
+        :: NUMBER(17, 0),
+      TO_DATE(
+        SUBSTR(
+          REGEXP_SUBSTR(
+            METADATA$FILENAME,
+            '[0-9]{17}'),
+          1,
+          8),
+        'YYYYMMDD'),
+      SYSDATE() :: TIMESTAMP_NTZ(6),
+      SYSDATE() :: TIMESTAMP_NTZ(6),
+      SPLIT_PART(METADATA$FILENAME, '/', -1),
+      $1,
+      $2,
+      $3,
+      $4,
+      $5,
+      $6,
+      $7
+    FROM @BRONZE.RETAIL.INGEST_STAGE
+  )
+    FILE_FORMAT = (
+      FORMAT_NAME = 'BRONZE.RETAIL.NIMBUS_CSV');
